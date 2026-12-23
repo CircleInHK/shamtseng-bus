@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef1f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1218" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="深井巴士" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" href="data:," />
+    <title>深井巴士</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eef1f4;
+        --surface: #ffffff;
+        --surface-2: #e3e9ee;
+        --text: #14202a;
+        --dim: #5a6d7c;
+        --border: #ccd6de;
+        --accent: #b97e00;
+        --on-accent: #ffffff;
+        --amber: #b97e00;
+        --green: #12805c;
+        --red: #d63a2f;
+        --sky: #1473c4;
+        --radius: 16px;
+        --bp: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0d1218;
+          --surface: #161e27;
+          --surface-2: #1e2936;
+          --text: #f2f5f7;
+          --dim: #9fb0bd;
+          --border: #2a3644;
+          --accent: #f5b301;
+          --on-accent: #1a1400;
+          --amber: #f5b301;
+          --green: #2fbf71;
+          --red: #ff6b5e;
+          --sky: #4db2ff;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "PingFang TC", "PingFang HK", "Microsoft JhengHei", "Noto Sans TC",
+          system-ui, -apple-system, sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 8px 8px calc(6px + var(--bp));
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      /* ---- one-line header ---- */
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 0 2px;
+      }
+      #clock { font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+      #date { font-size: 13px; color: var(--dim); white-space: nowrap; }
+      #weather { display: flex; align-items: center; gap: 5px; min-width: 0; }
+      #weather svg { flex: none; display: block; }
+      #temp { font-size: 20px; font-weight: 700; line-height: 1; white-space: nowrap; }
+      #condition {
+        font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+      }
+      #weather-note { font-size: 13px; color: var(--dim); white-space: nowrap; }
+      #refresh {
+        margin-left: auto; flex: none;
+        width: 38px; height: 38px; min-height: 38px;
+        border-radius: 999px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text);
+        font-size: 17px; line-height: 1; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        padding: 0;
+      }
+      #refresh:disabled { opacity: 0.5; }
+      #refresh.spinning svg { animation: spin 0.9s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        #refresh.spinning svg { animation: none; }
+      }
+      #alert {
+        display: none;
+        background: var(--red); color: #fff;
+        border-radius: var(--radius);
+        padding: 7px 12px; font-size: 15px; font-weight: 700;
+      }
+      #alert.show { display: block; }
+      #stale-note {
+        display: none; font-size: 12px; font-weight: 700; color: var(--red); padding: 0 2px;
+      }
+      #stale-note.show { display: block; }
+      /* ---- layout ---- */
+      .layout { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+      .side { display: contents; }
+      .panel {
+        background: var(--surface);
+        border-radius: var(--radius);
+        padding: 7px 12px 5px;
+        display: flex; flex-direction: column;
+      }
+      .panel.grow { flex: 1.55; }
+      .panel-head {
+        display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px;
+        border-bottom: 1px solid var(--border); padding-bottom: 4px;
+      }
+      .panel-head h2 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.15; }
+      .panel-head span { font-size: 12px; color: var(--dim); white-space: nowrap; }
+      ul.rows {
+        list-style: none; margin: 0; padding: 0;
+        flex: 1; display: flex; flex-direction: column;
+      }
+      ul.rows > li {
+        flex: 1; min-height: 47px;
+        display: flex; align-items: center; gap: 8px;
+        padding: 3px 0;
+      }
+      ul.rows > li + li { border-top: 1px solid var(--border); }
+      .badge {
+        flex: none; width: 58px; text-align: center;
+        border-radius: 7px; padding: 5px 1px;
+        font-size: 18px; font-weight: 700; color: #000; line-height: 1.1;
+        white-space: nowrap;
+      }
+      .mid { flex: 1; min-width: 0; }
+      .line1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .dest { font-size: 16px; font-weight: 500; white-space: nowrap; }
+      .crowd {
+        flex: none; display: inline-flex; align-items: center; gap: 4px;
+        background: var(--surface-2); border-radius: 999px;
+        padding: 2px 7px; font-size: 12px; font-weight: 700; white-space: nowrap;
+      }
+      .crowd i { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+      .sub {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px;
+        font-size: 12px; color: var(--dim); min-height: 17px; margin-top: 1px;
+      }
+      .sub .nowrap { white-space: nowrap; }
+      .leave {
+        flex: none; white-space: nowrap; border-radius: 999px;
+        padding: 1px 7px; font-size: 12px; font-weight: 700;
+      }
+      .leave.now { background: var(--amber); color: #000; }
+      .leave.late { background: var(--red); color: #fff; }
+      .mini-tag { font-weight: 700; white-space: nowrap; }
+      .eta { flex: none; text-align: right; min-width: 74px; }
+      .eta .num { font-size: 31px; font-weight: 700; line-height: 1; }
+      .eta .num.urgent { color: var(--red); }
+      .eta .unit { font-size: 12px; color: var(--dim); margin-left: 2px; }
+      .eta .clock { font-size: 12px; color: var(--dim); margin-top: 1px; white-space: nowrap; }
+      .eta .soon { font-size: 20px; font-weight: 700; color: var(--green); white-space: nowrap; }
+      .eta .none { font-size: 24px; color: var(--dim); }
+      /* ---- driving ---- */
+      .driving {
+        background: var(--surface); border-radius: var(--radius);
+        padding: 7px 10px 7px 34px;
+        position: relative;
+      }
+      .driving h2 {
+        margin: 0; font-size: 14px; font-weight: 700; line-height: 1.25;
+        width: 16px; text-align: center;
+        position: absolute; left: 8px; top: 50%; transform: translateY(-50%);
+      }
+      .driving ul {
+        list-style: none; margin: 0; padding: 0;
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      }
+      .driving li {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 1px; white-space: nowrap; min-width: 0;
+        background: var(--surface-2); border-radius: 12px; padding: 5px 2px;
+      }
+      .driving li.wide { grid-column: 1 / -1; }
+      .driving .dline { display: flex; align-items: baseline; gap: 4px; }
+      .driving .dot { width: 9px; height: 9px; border-radius: 999px; align-self: center; flex: none; }
+      .driving .name { font-size: 14px; font-weight: 500; }
+      .driving .mins { font-size: 19px; font-weight: 700; line-height: 1; }
+      .driving .lbl { font-size: 11.5px; color: var(--dim); }
+      .driving .note { font-size: 13px; color: var(--dim); }
+      footer { font-size: 10.5px; line-height: 1.45; color: var(--dim); padding: 0 2px; }
+      footer p { margin: 0; }
+      /* ---- landscape tablet / desktop: two columns, still one screen ---- */
+      @media (min-width: 900px) {
+        main { padding: 12px 16px calc(10px + var(--bp)); gap: 10px; }
+        #clock { font-size: 30px; }
+        #temp { font-size: 24px; }
+        #date, #condition { font-size: 15px; }
+        .layout { flex-direction: row; gap: 10px; }
+        .panel.grow { flex: 1.18; }
+        .side { display: flex; flex-direction: column; gap: 10px; flex: 0.82; min-height: 0; }
+        .side .panel { flex: 1; }
+        .panel-head h2 { font-size: 24px; }
+        .badge { width: 72px; font-size: 22px; padding: 7px 1px; }
+        .dest { font-size: 20px; }
+        .sub { font-size: 13px; }
+        .eta .num { font-size: 42px; }
+        .eta .soon { font-size: 26px; }
+        ul.rows > li { min-height: 56px; }
+        .side .dest { font-size: 24px; }
+        .side .badge { width: 84px; font-size: 26px; padding: 9px 1px; }
+        .side .eta .num { font-size: 54px; }
+        .side .eta .soon { font-size: 30px; }
+        .side .sub { font-size: 15px; }
+        .driving li { padding: 7px 4px; }
+        .driving .name { font-size: 16px; }
+        .driving .mins { font-size: 23px; }
+        .driving .lbl { font-size: 12.5px; }
+        footer { font-size: 11.5px; }
+      }
+      @media (max-width: 359px) {
+        #date { display: none; }
+        .badge { width: 52px; font-size: 16px; }
+        .eta { min-width: 66px; }
+        .eta .num { font-size: 27px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span id="clock" class="tnum" aria-label="現在時間">--:--</span>
+        <span id="date"></span>
+        <span id="weather"><span id="weather-note">天氣載入中…</span></span>
+        <button id="refresh" type="button" aria-label="立即更新" title="立即更新">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+      </header>
+
+      <div id="alert" role="alert"></div>
+      <div id="stale-note"></div>
+
+      <div class="layout">
+        <section class="panel grow" aria-label="海韻花園巴士到站時間">
+          <div class="panel-head"><h2>海韻花園</h2><span>往九龍 · 荃灣 · 港島 · 機場</span></div>
+          <ul class="rows" id="rows-hoiwan"></ul>
+        </section>
+        <div class="side">
+          <section class="panel" aria-label="碧堤半島巴士到站時間">
+            <div class="panel-head"><h2>碧堤半島</h2><span>往屯門</span></div>
+            <ul class="rows" id="rows-bellagio"></ul>
+          </section>
+          <section class="driving" aria-label="駕車時間">
+            <h2 aria-label="駕車">駕<br />車</h2>
+            <ul id="driving-list"><li class="wide"><span class="note">運輸署路線時間計算中…</span></li></ul>
+          </section>
+        </div>
+      </div>
+
+      <footer>
+        <p id="foot-line1">巴士更新 — · 每30秒更新 · 步行8分鐘 · 擠迫風險推測非實時載客量</p>
+        <p>資料來源：九巴／龍運（data.etabus.gov.hk）、城巴（rt.data.gov.hk）、專線小巴（data.etagmb.gov.hk）、天文台（data.weather.gov.hk）、運輸署 TDAS（tdas-api.hkemobility.gov.hk）。「原定」為時間表班次。</p>
+      </footer>
+    </main>
+
+    <script>
+      "use strict";
+      /* 深井巴士 — standalone departure board.
+         Fetches the official public APIs directly from the browser
+         (all CORS-enabled): KMB/Long Win, Citybus, GMB minibus,
+         Hong Kong Observatory weather, Transport Department TDAS driving.
+         No server, no account, no stored data. */
+
+      var WALK_MIN = 8;
+      var PAST_GRACE_MS = 30000;
+
+      var ROUTE_COLORS = {
+        "52X": "var(--amber)", "234A": "var(--sky)", "234B": "var(--sky)",
+        "952": "var(--green)", "A38": "var(--red)",
+        "308M": "#22b573", "302": "#12b5a5"
+      };
+
+      function kmbUrl(route, stop) {
+        return "https://data.etabus.gov.hk/v1/transport/kmb/eta/" + stop + "/" + route + "/1";
+      }
+      function ctbUrl(route, stop) {
+        return "https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/" + stop + "/" + route;
+      }
+
+      /* Rows in display order. kind: "kmb" | "ctb" | "gmb". */
+      var PANELS = [
+        { id: "hoiwan", rows: [
+          { route: "52X",  dest: "旺角",          kind: "kmb", url: kmbUrl("52X", "ED9E5ACF98190E5C") },
+          { route: "234A", dest: "荃灣西",        kind: "kmb", url: kmbUrl("234A", "ED9E5ACF98190E5C") },
+          { route: "234B", dest: "荃灣西",        kind: "kmb", url: kmbUrl("234B", "ED9E5ACF98190E5C") },
+          { route: "952",  dest: "銅鑼灣",        kind: "ctb", url: ctbUrl("952", "002618") },
+          { route: "A38",  dest: "機場",          kind: "kmb", url: kmbUrl("A38", "1684F750FEB1342E") },
+          { route: "308M", dest: "青衣站",        kind: "gmb", boarding: "海韻花園外上車",
+            sources: [ { routeId: 2001201, routeSeq: 1, stopSeq: 8 },
+                       { routeId: 2001204, routeSeq: 1, stopSeq: 8 } ] },
+          { route: "302",  dest: "葵涌廣場／葵芳", kind: "gmb", boarding: "麗都花園對面上車",
+            sources: [ { routeId: 2001890, routeSeq: 1, stopSeq: 3 } ] }
+        ]},
+        { id: "bellagio", rows: [
+          { route: "52X", dest: "屯門市中心", kind: "kmb", url: kmbUrl("52X", "B47C12A965D7B481") },
+          { route: "952", dest: "屯門置樂",   kind: "ctb", url: ctbUrl("952", "002619") }
+        ]}
+      ];
+
+      var DRIVING_DESTS = [
+        { name: "荃灣", lat: 22.3707, long: 114.1124 },
+        { name: "旺角", lat: 22.319,  long: 114.169 },
+        { name: "機場", lat: 22.308,  long: 113.9185, buffer: 1500 },
+        { name: "港大", lat: 22.2839, long: 114.1371 }
+      ];
+      var DRIVING_ORIGIN = { lat: 22.367721, long: 114.061674 };
+
+      /* ---------------- helpers ---------------- */
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+      function asRecord(v) { return (v !== null && typeof v === "object") ? v : {}; }
+      function asArray(v) { return Array.isArray(v) ? v : []; }
+      function asString(v) { return typeof v === "string" ? v : ""; }
+      function asNumber(v) { return (typeof v === "number" && isFinite(v)) ? v : null; }
+
+      function fetchJson(url, timeoutMs) {
+        timeoutMs = timeoutMs || 12000;
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs) : null;
+        var opts = { headers: { accept: "application/json" } };
+        if (ctrl) opts.signal = ctrl.signal;
+        return fetch(url, opts).then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        }, function (e) {
+          if (timer) clearTimeout(timer);
+          throw e;
+        });
+      }
+
+      var hktTime = new Intl.DateTimeFormat("zh-HK", { timeZone: "Asia/Hong_Kong", hour: "2-digit", minute: "2-digit", hour12: false });
+      var hktDate = new Intl.DateTimeFormat("zh-HK", { timeZone: "Asia/Hong_Kong", month: "long", day: "numeric", weekday: "long" });
+      var hktHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Hong_Kong", hour: "2-digit", hour12: false });
+
+      function fmtTime(iso) {
+        if (!iso) return "—";
+        var d = new Date(iso);
+        return isNaN(d.getTime()) ? "—" : hktTime.format(d);
+      }
+      /* Floor, matching the official convention (7m10s away = 7分). */
+      function minutesUntil(etaIso, now) {
+        return Math.floor((new Date(etaIso).getTime() - now) / 60000);
+      }
+      function isLiveEta(etaIso, refMs) {
+        var t = new Date(etaIso).getTime();
+        return !isNaN(t) && t >= refMs - PAST_GRACE_MS;
+      }
+      /* Drop ETAs more than 30s past (real clock), dedupe, sort, keep 3. */
+      function cleanEtas(list, nowMs) {
+        var seen = {}, out = [];
+        list.slice().sort(function (a, b) { return a.eta < b.eta ? -1 : a.eta > b.eta ? 1 : 0; })
+          .forEach(function (e) {
+            if (!e.eta || seen[e.eta] || !isLiveEta(e.eta, nowMs)) return;
+            seen[e.eta] = true;
+            out.push(e);
+          });
+        return out.slice(0, 3);
+      }
+
+      /* ---- 擠迫風險推測 (estimate only; official ETA APIs carry no occupancy) ----
+         Weekday peaks 07:00–09:30 / 17:00–19:30 +2, shoulders +1, else +0.5;
+         weekend daytime +1, weekend off-peak 0.
+         Follower gap >=20 +1, >=15 +0.5, <=4 +1 (bunched leader fuller).
+         Minibus +0.5 (fewer seats).
+         Levels: <1 較鬆動 · 1–<2 一般 · 2–<3 可能較擠 · >=3 擠迫風險高.
+         Single scheduled-only departure -> 資料不足推測. */
+      function crowdingEstimate(etas, now, isMinibus) {
+        var eta = etas[0];
+        if (!eta) return null;
+        if (etas.length === 1 && eta.scheduled) {
+          return { label: "資料不足推測", color: "var(--dim)" };
+        }
+        var parts = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Hong_Kong", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
+        }).formatToParts(new Date(now));
+        var get = function (t) {
+          for (var i = 0; i < parts.length; i++) if (parts[i].type === t) return parts[i].value;
+          return "";
+        };
+        var weekday = get("weekday");
+        var mins = Number(get("hour")) * 60 + Number(get("minute"));
+        var isWeekend = weekday === "Sat" || weekday === "Sun";
+        var score;
+        if (isWeekend) score = (mins >= 600 && mins < 1080) ? 1 : 0;
+        else if ((mins >= 420 && mins < 570) || (mins >= 1020 && mins < 1170)) score = 2;
+        else if ((mins >= 390 && mins < 420) || (mins >= 570 && mins < 630) ||
+                 (mins >= 960 && mins < 1020) || (mins >= 1170 && mins < 1230)) score = 1;
+        else score = 0.5;
+        var next = etas[1];
+        if (next) {
+          var gap = Math.round((new Date(next.eta).getTime() - new Date(eta.eta).getTime()) / 60000);
+          if (gap <= 4) score += 1;
+          else if (gap >= 20) score += 1;
+          else if (gap >= 15) score += 0.5;
+        }
+        if (isMinibus) score += 0.5;
+        if (score < 1) return { label: "較鬆動", color: "var(--green)" };
+        if (score < 2) return { label: "一般", color: "var(--sky)" };
+        if (score < 3) return { label: "可能較擠", color: "var(--amber)" };
+        return { label: "擠迫風險高", color: "var(--red)" };
+      }
+
+      /* ---------------- state ---------------- */
+      var state = {
+        bus: {},            /* "panelId|route|dest" -> {etas, error} */
+        busFetchedAt: null,
+        busStale: false,
+        weather: null,      /* {tempC, icon, iconDesc, warnings} */
+        weatherError: false,
+        driving: null,      /* [{name, minutes, tier}] */
+        drivingError: false,
+        refreshing: false
+      };
+      function rowKey(panelId, row) { return panelId + "|" + row.route + "|" + row.dest; }
+
+      /* ---------------- fetchers ---------------- */
+      function fetchBusRow(row) {
+        if (row.kind === "gmb") {
+          var all = [], anyOk = false;
+          return Promise.all(row.sources.map(function (src) {
+            return fetchJson("https://data.etagmb.gov.hk/eta/route-stop/" +
+              src.routeId + "/" + src.routeSeq + "/" + src.stopSeq)
+              .then(function (json) {
+                anyOk = true;
+                asArray(asRecord(asRecord(json).data).eta).forEach(function (item) {
+                  item = asRecord(item);
+                  var ts = asString(item.timestamp);
+                  if (!ts) return;
+                  all.push({ eta: ts, scheduled: asString(item.remarks_tc).indexOf("未開出") !== -1 });
+                });
+              })
+              .catch(function () { /* other source may succeed */ });
+          })).then(function () {
+            if (!anyOk) throw new Error("fetch failed");
+            return cleanEtas(all, Date.now());
+          });
+        }
+        return fetchJson(row.url).then(function (json) {
+          var items = asArray(asRecord(json).data).map(asRecord);
+          var list = items
+            .filter(function (i) { return asString(i.eta) !== ""; })
+            .map(function (i) {
+              return { eta: asString(i.eta), scheduled: asString(i.rmk_tc).indexOf("原定") !== -1 };
+            });
+          return cleanEtas(list, Date.now());
+        });
+      }
+
+      function refreshBus() {
+        var jobs = [];
+        PANELS.forEach(function (panel) {
+          panel.rows.forEach(function (row) {
+            jobs.push(
+              fetchBusRow(row).then(function (etas) {
+                return { key: rowKey(panel.id, row), etas: etas, error: null };
+              }).catch(function () {
+                return { key: rowKey(panel.id, row), etas: null, error: "fetch failed" };
+              })
+            );
+          });
+        });
+        return Promise.all(jobs).then(function (results) {
+          var okCount = results.filter(function (r) { return !r.error; }).length;
+          if (okCount === 0) {
+            /* Keep last good data if we have any; mark stale. */
+            state.busStale = true;
+            if (!state.busFetchedAt) {
+              results.forEach(function (r) { state.bus[r.key] = { etas: [], error: r.error }; });
+            }
+          } else {
+            state.busStale = okCount < results.length;
+            results.forEach(function (r) {
+              if (!r.error) state.bus[r.key] = { etas: r.etas, error: null };
+              else if (!state.bus[r.key]) state.bus[r.key] = { etas: [], error: r.error };
+              /* else keep previous etas for that row */
+            });
+            state.busFetchedAt = new Date().toISOString();
+          }
+          renderBus();
+          renderFooter();
+        });
+      }
+
+      var ICON_DESC = {
+        50: "天晴", 51: "部分時間有陽光", 52: "短暫陽光", 53: "部分時間有陽光，有一兩陣驟雨",
+        54: "短暫陽光，有驟雨", 60: "多雲", 61: "密雲", 62: "微雨", 63: "雨", 64: "大雨",
+        65: "雷暴", 70: "天晴", 71: "部分時間有陽光", 72: "短暫陽光",
+        73: "部分時間有陽光，有一兩陣驟雨", 74: "短暫陽光，有驟雨", 75: "多雲",
+        76: "密雲", 77: "微雨", 80: "大風", 81: "乾燥", 82: "潮濕", 83: "霧",
+        84: "薄霧", 85: "煙霞", 90: "酷熱", 91: "溫暖", 92: "清涼", 93: "寒冷"
+      };
+      function hkoUrl(type) {
+        return "https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=" + type + "&lang=tc";
+      }
+      function refreshWeather() {
+        return Promise.all([
+          fetchJson(hkoUrl("rhrread")),
+          fetchJson(hkoUrl("warnsum")).catch(function () { return {}; })
+        ]).then(function (res) {
+          var rhr = asRecord(res[0]), warn = asRecord(res[1]);
+          var temps = asArray(asRecord(rhr.temperature).data).map(asRecord);
+          function pick(place) {
+            for (var i = 0; i < temps.length; i++) if (asString(temps[i].place) === place) return temps[i];
+            return null;
+          }
+          var tempRow = pick("荃灣可觀") || pick("青衣") || pick("屯門") || temps[0] || null;
+          var icon = asNumber(asArray(rhr.icon)[0]);
+          var warnings = Object.keys(warn).map(function (k) { return asString(asRecord(warn[k]).name); })
+            .filter(function (n) { return n !== ""; });
+          var warningMessage = asString(rhr.warningMessage);
+          if (warningMessage && warnings.length === 0) warnings.push(warningMessage);
+          state.weather = {
+            tempC: tempRow ? asNumber(tempRow.value) : null,
+            icon: icon,
+            iconDesc: icon !== null ? (ICON_DESC[icon] || "") : "",
+            warnings: warnings
+          };
+          state.weatherError = false;
+          renderWeather();
+        }).catch(function () {
+          state.weatherError = true;
+          renderWeather();
+        });
+      }
+
+      function fetchDestination(dest) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
+        var opts = {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({
+            start: { lat: DRIVING_ORIGIN.lat, long: DRIVING_ORIGIN.long, buffer: 500 },
+            end: { lat: dest.lat, long: dest.long, buffer: dest.buffer || 500 },
+            departIn: 0, lang: "tc", type: "ST"
+          })
+        };
+        if (ctrl) opts.signal = ctrl.signal;
+        return fetch("https://tdas-api.hkemobility.gov.hk/tdas/api/route", opts)
+          .then(function (res) {
+            if (timer) clearTimeout(timer);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.json();
+          })
+          .then(function (json) {
+            var d = asRecord(json);
+            var eta = asString(d.eta);
+            var parts = eta.split(":").map(Number);
+            var minutes = eta ? (parts[0] || 0) * 60 + (parts[1] || 0) : null;
+            var m = /([\d.]+)/.exec(asString(d.jSpeed));
+            var speed = m ? Number(m[1]) : null;
+            var tier = speed === null ? null : speed >= 50 ? "smooth" : speed >= 35 ? "slow" : "congested";
+            return { name: dest.name, minutes: minutes, tier: tier };
+          })
+          .catch(function () {
+            if (timer) clearTimeout(timer);
+            return { name: dest.name, minutes: null, tier: null };
+          });
+      }
+      function refreshDriving() {
+        return Promise.all(DRIVING_DESTS.map(fetchDestination)).then(function (items) {
+          if (items.every(function (i) { return i.minutes === null; })) {
+            state.drivingError = true;
+            if (!state.driving) state.driving = items;
+          } else {
+            state.drivingError = false;
+            state.driving = items;
+          }
+          renderDriving();
+        });
+      }
+
+      /* ---------------- rendering ---------------- */
+      function weatherIconSvg(code, label) {
+        var kind =
+          code === null ? "cloud"
+          : (code === 50 || code === 52 || code === 90 || code === 91) ? "sun"
+          : code === 51 ? "partly"
+          : (code === 53 || code === 54) ? "partlyRain"
+          : code === 60 ? "cloud"
+          : (code === 61 || code === 76) ? "overcast"
+          : (code === 62 || code === 63 || code === 64 || code === 77) ? "rain"
+          : code === 65 ? "thunder"
+          : (code === 70 || code === 71 || code === 72) ? "moon"
+          : (code === 73 || code === 74) ? "moonRain"
+          : code === 75 ? "cloud"
+          : code === 80 ? "wind"
+          : (code === 83 || code === 84 || code === 85) ? "fog"
+          : "cloud";
+        var sun = '<circle cx="12" cy="12" r="4" fill="#f5b301"/><g stroke="#f5b301" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></g>';
+        var smallSun = '<circle cx="8" cy="8" r="3" fill="#f5b301"/><g stroke="#f5b301" stroke-width="1.8" stroke-linecap="round"><path d="M8 1.5v1.6M1.5 8h1.6M3.4 3.4l1.1 1.1M12.6 3.4l-1.1 1.1"/></g>';
+        var moon = '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" fill="#f5b301"/>';
+        var cloud = '<path d="M7 18a4.5 4.5 0 1 1 .6-8.96A5.5 5.5 0 0 1 18.3 11 3.8 3.8 0 0 1 17.5 18Z" fill="var(--dim)"/>';
+        var cloudLow = '<path d="M8.5 20a4 4 0 1 1 .5-7.96A5 5 0 0 1 18.7 14 3.4 3.4 0 0 1 18 20Z" fill="var(--dim)"/>';
+        var drops = '<g stroke="var(--sky)" stroke-width="2" stroke-linecap="round"><path d="M8.5 20.5l-.8 1.8M12.5 20.5l-.8 1.8M16.5 20.5l-.8 1.8"/></g>';
+        var inner = "";
+        if (kind === "sun") inner = sun;
+        else if (kind === "partly") inner = smallSun + cloudLow;
+        else if (kind === "partlyRain") inner = smallSun + cloudLow + drops;
+        else if (kind === "cloud") inner = cloud;
+        else if (kind === "overcast") inner = '<path d="M6.5 13a4 4 0 1 1 .5-7.96A5 5 0 0 1 16.7 7 3.4 3.4 0 0 1 16 13Z" fill="var(--border)"/>' + cloudLow;
+        else if (kind === "rain") inner = cloud + drops;
+        else if (kind === "thunder") inner = cloud + '<path d="M12.5 16.5 10 20h2.2l-1 2.8 3.3-4h-2.3l1-2.3Z" fill="#f5b301"/>';
+        else if (kind === "moon") inner = moon;
+        else if (kind === "moonRain") inner = moon + cloudLow + drops;
+        else if (kind === "wind") inner = '<g stroke="var(--sky)" stroke-width="2" fill="none" stroke-linecap="round"><path d="M3 8h10a3 3 0 1 0-3-3M2 12h14a3 3 0 1 1-3 3M4 16h7"/></g>';
+        else if (kind === "fog") inner = '<path d="M7 15a4.5 4.5 0 1 1 .6-8.96A5.5 5.5 0 0 1 18.3 8 3.8 3.8 0 0 1 17.5 15Z" fill="var(--dim)"/><g stroke="var(--dim)" stroke-width="2" stroke-linecap="round"><path d="M5 18.5h14M7 21.5h10"/></g>';
+        return '<svg viewBox="0 0 24 24" width="26" height="26" role="img" aria-label="' + esc(label || "天氣") + '">' + inner + "</svg>";
+      }
+
+      function renderClock() {
+        var now = new Date();
+        document.getElementById("clock").textContent = hktTime.format(now);
+        document.getElementById("date").textContent = hktDate.format(now);
+      }
+
+      function renderWeather() {
+        var el = document.getElementById("weather");
+        var alert = document.getElementById("alert");
+        var w = state.weather;
+        if (!w) {
+          el.innerHTML = '<span id="weather-note">' +
+            (state.weatherError ? "天氣暫時無法取得" : "天氣載入中…") + "</span>";
+          alert.className = ""; alert.textContent = "";
+          return;
+        }
+        el.innerHTML = weatherIconSvg(w.icon, w.iconDesc) +
+          '<span id="temp" class="tnum">' + (w.tempC !== null ? w.tempC + "°C" : "—") + "</span>" +
+          (w.iconDesc ? '<span id="condition">' + esc(w.iconDesc) + "</span>" : "");
+        if (w.warnings.length > 0) {
+          alert.textContent = "⚠ 天文台警告：" + w.warnings.join("、");
+          alert.className = "show";
+        } else {
+          alert.className = ""; alert.textContent = "";
+        }
+      }
+
+      function rowHtml(panelId, row, now) {
+        var data = state.bus[rowKey(panelId, row)];
+        var color = ROUTE_COLORS[row.route] || "var(--accent)";
+        var isMinibus = row.kind === "gmb";
+        var etas = data ? data.etas.filter(function (e) { return isLiveEta(e.eta, now); }) : [];
+        var first = etas[0] || null;
+        var firstMins = first ? minutesUntil(first.eta, now) : null;
+        var crowd = crowdingEstimate(etas, now, isMinibus);
+        var leave = null;
+        if (firstMins !== null && firstMins <= WALK_MIN + 3) {
+          leave = firstMins <= WALK_MIN
+            ? { label: "可能趕唔切", cls: "late" }
+            : { label: "而家出門", cls: "now" };
+        }
+        var subParts = [];
+        if (row.boarding) subParts.push(row.boarding);
+        if (!data) subParts.push("載入中…");
+        else if (data.error && etas.length === 0) subParts.push("資料暫時無法取得");
+        else if (etas.length === 0) subParts.push("暫無班次資料");
+        else {
+          var following = etas.slice(1).map(function (e) {
+            var m = minutesUntil(e.eta, now);
+            return m <= 0 ? "即將到站" : m + "分";
+          });
+          if (following.length > 0) subParts.push("其後 " + following.join(" · "));
+        }
+        var etaHtml;
+        if (firstMins === null) etaHtml = '<span class="none">—</span>';
+        else if (firstMins <= 0) etaHtml = '<span class="soon">即將到站</span>';
+        else etaHtml =
+          '<span class="num tnum' + (firstMins <= WALK_MIN ? " urgent" : "") + '">' + firstMins + "</span>" +
+          '<span class="unit">分鐘</span>' +
+          '<div class="clock tnum">' + fmtTime(first.eta) + (first.scheduled ? " · 原定" : "") + "</div>";
+
+        return "<li>" +
+          '<span class="badge tnum" style="background:' + color + '">' + esc(row.route) + "</span>" +
+          '<div class="mid">' +
+            '<div class="line1"><span class="dest">往' + esc(row.dest) + "</span>" +
+            (crowd
+              ? '<span class="crowd" style="color:' + crowd.color + '"><i style="background:' + crowd.color + '"></i>' + esc(crowd.label) + "</span>"
+              : "") +
+            "</div>" +
+            '<div class="sub tnum">' +
+              (leave ? '<span class="leave ' + leave.cls + '">' + leave.label + "</span>" : "") +
+              (isMinibus ? '<span class="mini-tag">小巴</span>' : "") +
+              subParts.map(function (p) { return '<span class="nowrap">' + esc(p) + "</span>"; }).join('<span aria-hidden="true">·</span>') +
+            "</div>" +
+          "</div>" +
+          '<div class="eta">' + etaHtml + "</div>" +
+        "</li>";
+      }
+
+      function renderBus() {
+        var now = Date.now();
+        PANELS.forEach(function (panel) {
+          document.getElementById("rows-" + panel.id).innerHTML =
+            panel.rows.map(function (row) { return rowHtml(panel.id, row, now); }).join("");
+        });
+        var note = document.getElementById("stale-note");
+        if (state.busStale && state.busFetchedAt) {
+          note.textContent = "⚠ 部分巴士資料來源中斷，顯示 " + fmtTime(state.busFetchedAt) + " 資料";
+          note.className = "show";
+        } else if (state.busStale && !state.busFetchedAt) {
+          note.textContent = "⚠ 暫時無法取得巴士到站資料，請檢查網絡後再試";
+          note.className = "show";
+        } else {
+          note.className = ""; note.textContent = "";
+        }
+      }
+
+      var TIER = {
+        smooth: { label: "暢順", color: "var(--green)" },
+        slow: { label: "緩慢", color: "var(--amber)" },
+        congested: { label: "擠塞", color: "var(--red)" }
+      };
+      function renderDriving() {
+        var el = document.getElementById("driving-list");
+        if (!state.driving) {
+          el.innerHTML = '<li class="wide"><span class="note">' +
+            (state.drivingError ? "暫時無法取得運輸署駕車時間" : "運輸署路線時間計算中…") + "</span></li>";
+          return;
+        }
+        el.innerHTML = state.driving.map(function (item) {
+          var tier = item.tier ? TIER[item.tier] : null;
+          return "<li>" +
+            '<span class="dline">' +
+              (tier ? '<span class="dot" style="background:' + tier.color + '"></span>' : "") +
+              '<span class="name">' + esc(item.name) + "</span>" +
+              (item.minutes !== null ? '<span class="mins tnum">' + item.minutes + "</span>" : "") +
+            "</span>" +
+            (item.minutes !== null
+              ? '<span class="lbl">分鐘' + (tier ? " · " + tier.label : "") + "</span>"
+              : '<span class="lbl">暫無資料</span>') +
+          "</li>";
+        }).join("");
+      }
+
+      function overnight() {
+        return Number(hktHour.format(new Date())) < 6;
+      }
+      function renderFooter() {
+        document.getElementById("foot-line1").textContent =
+          "巴士更新 " + fmtTime(state.busFetchedAt) +
+          (overnight() ? " · 深夜每分鐘更新" : " · 每30秒更新") +
+          " · 步行" + WALK_MIN + "分鐘 · 擠迫風險推測非實時載客量";
+      }
+
+      /* ---------------- refresh loop ---------------- */
+      var lastBusAt = 0, lastWeatherAt = 0, lastDrivingAt = 0;
+      function refreshAll(force) {
+        var now = Date.now();
+        var jobs = [];
+        if (force || now - lastBusAt >= (overnight() ? 60000 : 30000)) {
+          lastBusAt = now; jobs.push(refreshBus());
+        }
+        if (force || now - lastWeatherAt >= 600000) {
+          lastWeatherAt = now; jobs.push(refreshWeather());
+        }
+        if (force || now - lastDrivingAt >= 300000) {
+          lastDrivingAt = now; jobs.push(refreshDriving());
+        }
+        if (jobs.length === 0) return;
+        var btn = document.getElementById("refresh");
+        state.refreshing = true;
+        btn.disabled = true;
+        btn.className = "spinning";
+        Promise.all(jobs).then(function () {
+          state.refreshing = false;
+          btn.disabled = false;
+          btn.className = "";
+        });
+      }
+
+      document.getElementById("refresh").addEventListener("click", function () { refreshAll(true); });
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) { renderClock(); renderBus(); refreshAll(false); }
+      });
+
+      renderClock();
+      renderBus();
+      renderWeather();
+      renderDriving();
+      renderFooter();
+      refreshAll(true);
+
+      var lastMinute = hktTime.format(new Date());
+      setInterval(function () {
+        renderClock();
+        var minute = hktTime.format(new Date());
+        if (minute !== lastMinute) {
+          lastMinute = minute;
+          renderBus();      /* countdowns tick down each minute */
+          renderFooter();
+        }
+        refreshAll(false);  /* bus every 30s (60s overnight), weather/driving slower */
+      }, 1000);
+    </script>
+  </body>
+</html>
